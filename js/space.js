@@ -1,4 +1,5 @@
 // Космічний фон: частинки, що світяться, тягнуть нитки й тікають від курсора
+let spaceHold = false; // app.js зупиняє фон на час руху карти
 (() => {
   const cv = document.getElementById('space'),
     c = cv.getContext('2d'),
@@ -88,6 +89,7 @@
   // 30 кадрів на секунду досить для плавності й не садить батарею
   function loop(t) {
     raf = requestAnimationFrame(loop);
+    if (spaceHold) prev = t;
     if (t - prev < 30) return;
     draw(Math.min(0.1, (t - prev) / 1000));
     prev = t;

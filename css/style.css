@@ -446,14 +446,16 @@ body:not(.edit) .ed {
   font-size: 14px;
 }
 /* Готові локації */
-.place,
+#map.hit {
+  cursor: pointer;
+}
+/* Рядки поза екраном браузер не малює: у списку їх понад тисяча */
+#list li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
+}
 .ic {
   object-fit: contain;
-}
-.place {
-  filter: drop-shadow(0 1px 2px #000b);
-}
-.ic {
   width: 26px;
   height: 26px;
   flex: none;

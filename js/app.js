@@ -112,6 +112,8 @@ function setOn(types) {
     sessionStorage.setItem(KEY + '-on', JSON.stringify([...on]));
   } catch (e) {}
 }
+map.createPane('places').style.cssText = 'z-index:590;pointer-events:none';
+const places = new PlaceLayer().addTo(map);
 let last = '#e5484d',
   lastType = '',
   lastGift = false,
@@ -140,15 +142,6 @@ const homeIcon = (c) =>
     tooltipAnchor: [0, -56],
     html: `<svg width="46" height="58" viewBox="0 0 46 58"><path d="M23 56C23 56 43 35 43 22A20 20 0 0 0 3 22C3 35 23 56 23 56Z" fill="${c}" stroke="#ffc94d" stroke-width="3"/><circle cx="23" cy="22" r="15.5" fill="#1b2326" stroke="#ffc94d"/><g fill="#ffc94d"><path d="M23 9.500 36 17.500H10Z"/><path d="M12 19h22v2H12zM13 22h3v7h-3zM18 22h2.500v7H18zM25.500 22H28v7h-2.500zM30 22h3v7h-3zM11 30h24v2.500H11z"/></g><circle cx="23" cy="14.700" r="1.500" fill="#1b2326"/><path d="M21.500 29v-4a1.500 1.500 0 0 1 3 0v4z" fill="#fff"/></svg>`,
   });
-const placeIcons = {};
-const placeIcon = (u) =>
-  (placeIcons[u] ||= L.icon({
-    className: 'place',
-    iconUrl: u,
-    iconSize: [32, 32],
-    popupAnchor: [0, -14],
-    tooltipAnchor: [0, -16],
-  }));
 const icon = (c, g) =>
   L.divIcon({
     className: 'pin',
@@ -270,16 +263,54 @@ function refresh() {
   if (!dirty) draw();
 }
 map.on('popupclose', () => setTimeout(() => dirty && refresh()));
+// Локації на полотні не мають власних елементів, тому підказку й картку відкриваємо самі
+const tip = L.tooltip({ direction: 'top', offset: [0, -16] }),
+  hover = matchMedia('(hover: hover)');
+function openPlace(m) {
+  tip.remove();
+  L.popup({ ...PO, offset: [0, -7] })
+    .setLatLng(ll(m.x, m.y))
+    .setContent(card(m))
+    .openOn(map);
+}
+const placeAt = (e) => places.find(e.layerPoint, matchMedia('(pointer: coarse)').matches ? 22 : 16);
+let over = null;
+function setOver(m) {
+  if (m === over) return;
+  over = m;
+  $('map').classList.toggle('hit', !!m);
+  tip.remove();
+  if (!m || places.labels) return;
+  const s = document.createElement('span');
+  s.textContent = m.name + (m.note ? ': ' + m.note : '');
+  tip.setLatLng(ll(m.x, m.y)).setContent(s).addTo(map);
+}
+map.on('mousemove', (e) => {
+  if (!hover.matches || map.dragging.moving()) return;
+  const own = e.originalEvent.target.closest?.('.leaflet-marker-icon, .leaflet-popup, .leaflet-control');
+  setOver(own ? null : placeAt(e));
+});
+map.on('mouseout zoomstart', () => setOver(null));
+// Поки карта рухається, фон завмирає і не забирає в неї кадри
+map.on('movestart', () => (spaceHold = true));
+map.on('moveend', () => (spaceHold = false));
 function draw() {
   lay.forEach((l) => l.remove());
   lay.clear();
   const perm = $('names').checked;
-  shown().forEach((m) => {
+  const vis = shown();
+  tip.remove();
+  places.setItems(
+    vis.filter((m) => m.fixed),
+    perm,
+  );
+  vis.forEach((m) => {
+    if (m.fixed) return;
     const home = typeOf(m) === HOME;
     const k = L.marker(ll(m.x, m.y), {
-      icon: m.fixed ? placeIcon(m.icon) : home ? homeIcon(m.color) : icon(m.color, m.gift),
-      zIndexOffset: home ? 1000 : m.fixed ? 0 : 500,
-      draggable: canEdit && !m.fixed,
+      icon: home ? homeIcon(m.color) : icon(m.color, m.gift),
+      zIndexOffset: home ? 1000 : 500,
+      draggable: canEdit,
       alt: m.name,
     }).addTo(map);
     const s = document.createElement('span');
@@ -287,7 +318,7 @@ function draw() {
     k.bindTooltip(s, { permanent: perm, direction: 'top' });
     k.bindPopup(
       () =>
-        canEdit && !m.fixed
+        canEdit
           ? form(m, false, () => {
               map.closePopup();
               save(m);
@@ -399,7 +430,8 @@ function list() {
         // На телефоні список закриває карту, тому ховаємо його
         if (innerWidth <= 640) document.body.classList.add('hid');
         map.setView(ll(m.x, m.y), Math.max(map.getZoom(), 5), { animate: false });
-        lay.get(m).openPopup();
+        if (m.fixed) openPlace(m);
+        else lay.get(m).openPopup();
       };
       li.append(b);
       u.append(li);
@@ -418,6 +450,8 @@ function list() {
   }
 }
 map.on('click', (e) => {
+  const place = placeAt(e);
+  if (place) return openPlace(place);
   if (!canEdit || !B.contains(e.latlng)) return;
   const [x, y] = xy(e.latlng),
     m = { x, y, name: '', note: '', color: last, gift: lastGift, pic: '', type: lastType };
