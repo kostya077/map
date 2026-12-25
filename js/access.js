@@ -8,7 +8,8 @@ if (FIREBASE && !window.firebase) {
     // Firebase вимагає формат пошти, тому до логіна додаємо неіснуючу адресу
     mail = (l) => l + '@editor.invalid',
     MOVED = KEY + '-moved';
-  let loaded = false,
+  let mayEdit = false, // чи дав адмін доступ; canEdit вмикає сам редактор кнопкою
+    loaded = false,
     offMe = null,
     offAll = null;
   const old = () => {
@@ -19,7 +20,7 @@ if (FIREBASE && !window.firebase) {
     }
   };
   const offerMove = () => {
-    $('move').hidden = !(canEdit && loaded && (!marks.length || old().length));
+    $('move').hidden = !(mayEdit && loaded && (!marks.length || old().length));
   };
   $('acc').hidden = false;
 
@@ -50,13 +51,25 @@ if (FIREBASE && !window.firebase) {
     offerMove();
   };
 
-  function setRole(user, login, role) {
-    const edit = role === 'editor' || role === 'admin';
-    if (edit !== canEdit) {
-      canEdit = edit;
-      document.body.classList.toggle('edit', edit);
+  // Без цієї кнопки редактор лише дивиться карту й не зсуне мітку випадково
+  function setMode(yes) {
+    if (yes !== canEdit) {
+      canEdit = yes;
       map.closePopup();
       draw();
+    }
+    document.body.classList.toggle('edit', yes);
+    $('mode').textContent = yes ? '✓ Готово' : '✏️ Редагувати';
+    $('mode').setAttribute('aria-pressed', yes);
+  }
+  $('mode').onclick = () => setMode(!canEdit);
+
+  function setRole(user, login, role) {
+    const edit = role === 'editor' || role === 'admin';
+    if (edit !== mayEdit) {
+      mayEdit = edit;
+      $('mode').hidden = !edit;
+      setMode(false);
     }
     $('login').hidden = !!user;
     $('logout').hidden = !user;
@@ -64,7 +77,7 @@ if (FIREBASE && !window.firebase) {
     $('who').textContent = !user
       ? ''
       : edit
-        ? `Ти редагуєш як ${login}`
+        ? `${login}, у тебе є доступ. Щоб змінювати мітки, натисни на карті «Редагувати».`
         : role === 'pending'
           ? `${login}, заявку надіслано. Редагувати зможеш, коли адмін дасть доступ.`
           : 'Перевіряю доступ…';
