@@ -18,7 +18,7 @@ export const EVENTS = [
   { id: 'gungame', name: '🎯 Гангейм', times: at(ODD, 20) },
   { id: 'trash', name: '🗑 Цінний смітник', times: at(ODD, 30) },
   { id: 'lottery', name: '🎟 Лотерея', times: at(ALL, 0) },
-  { id: 'race', name: '🏁 Перегони', times: at(ALL, 2) },
+  { id: 'race', name: '🏁 Перегони', times: at(ALL, 0) },
   { id: 'restart', name: '🔄 Рестарт сервера', times: ['05:15'] },
 ];
 
