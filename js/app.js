@@ -72,6 +72,7 @@ const clean = (a) =>
       color: COL[m.color] ? m.color : '#e5484d',
       gift: !!m.gift,
       pic: okPic(m.pic),
+      ...(m.type && { type: String(m.type).trim().slice(0, 30) }),
     }));
 function okPic(p) {
   return typeof p === 'string' && (Object.hasOwn(PHOTOS, p) || /^data:image\/jpeg;base64,[\w+\/=]+$/.test(p))
@@ -86,7 +87,23 @@ let marks = FIREBASE ? [] : clean(GIFTS),
   dirty = false,
   dragging = false;
 const PO = { autoPanPaddingTopLeft: [8, innerWidth <= 640 ? 82 : 8], autoPanPaddingBottomRight: [8, 8] };
+// Тип мітки задає редактор. Без типу: подарунки окремо, решта в «Інше»
+const typeOf = (m) => m.type || (m.gift ? 'Подарунки' : 'Інше');
+const allTypes = () => [...new Set(marks.map(typeOf))].sort((a, b) => a.localeCompare(b, 'uk', { numeric: true }));
+// Памʼятаємо сховані типи, тож нові типи видно одразу
+let off = new Set();
+try {
+  off = new Set(JSON.parse(localStorage.getItem(KEY + '-off')) || []);
+} catch (e) {}
+const shown = () => marks.filter((m) => !off.has(typeOf(m)));
+function setOff(types) {
+  off = new Set(types);
+  try {
+    localStorage.setItem(KEY + '-off', JSON.stringify([...off]));
+  } catch (e) {}
+}
 let last = '#e5484d',
+  lastType = '',
   lastGift = false,
   lay = new Map();
 const data = ({ id, ...m }) => m;
@@ -145,7 +162,7 @@ function card(m) {
 }
 function form(m, isNew, done) {
   const f = document.createElement('form');
-  f.innerHTML = `<button type="button" class="ph" aria-label="Збільшити фото"><img alt=""></button><input name="name" maxlength="60" placeholder="Назва" aria-label="Назва"><textarea name="note" rows="2" maxlength="1000" placeholder="Нотатка" aria-label="Нотатка"></textarea><div class="cols">${Object.keys(
+  f.innerHTML = `<button type="button" class="ph" aria-label="Збільшити фото"><img alt=""></button><input name="name" maxlength="60" placeholder="Назва" aria-label="Назва"><textarea name="note" rows="2" maxlength="1000" placeholder="Нотатка" aria-label="Нотатка"></textarea><input name="type" maxlength="30" list="typelist" autocomplete="off" placeholder="Тип, наприклад: Магазини" aria-label="Тип мітки"><div class="cols">${Object.keys(
     COL,
   )
     .map(
@@ -158,6 +175,7 @@ function form(m, isNew, done) {
   f.elements.name.value = m.name;
   f.elements.note.value = m.note;
   f.elements.color.value = m.color;
+  f.elements.type.value = m.type || '';
   f.elements.gift.checked = !!m.gift;
   let sent = false,
     pic = m.pic || '';
@@ -197,6 +215,13 @@ function form(m, isNew, done) {
     m.pic = pic;
     last = m.color = f.elements.color.value;
     lastGift = m.gift = f.elements.gift.checked;
+    const t = f.elements.type.value.trim();
+    // «магазини» і «Магазини» це один тип
+    lastType = t && (allTypes().find((k) => k.toLowerCase() === t.toLowerCase()) || t);
+    if (lastType) m.type = lastType;
+    else delete m.type;
+    // Щойно збережена мітка не має зникнути через фільтр
+    if (off.has(typeOf(m))) setOff([...off].filter((k) => k !== typeOf(m)));
     done();
   };
   if (!isNew)
@@ -220,7 +245,7 @@ function draw() {
   lay.forEach((l) => l.remove());
   lay.clear();
   const perm = $('names').checked;
-  marks.forEach((m) => {
+  shown().forEach((m) => {
     const k = L.marker(ll(m.x, m.y), { icon: icon(m.color, m.gift), draggable: canEdit, alt: m.name }).addTo(
       map,
     );
@@ -246,13 +271,57 @@ function draw() {
     lay.set(m, k);
   });
   list();
+  types();
 }
+function types() {
+  const all = allTypes(),
+    on = all.filter((t) => !off.has(t)).length,
+    u = $('types').querySelector('ul'),
+    had = u.contains(document.activeElement) && document.activeElement.value;
+  $('types').querySelector('summary').textContent = on < all.length ? `Типи: ${on} з ${all.length}` : 'Типи';
+  u.textContent = '';
+  $('typelist').textContent = '';
+  all.forEach((t) => {
+    const li = document.createElement('li'),
+      l = document.createElement('label'),
+      c = document.createElement('input'),
+      s = document.createElement('span'),
+      n = document.createElement('small');
+    c.type = 'checkbox';
+    c.value = t;
+    c.checked = !off.has(t);
+    c.onchange = () => pickTypes(c.checked ? [...off].filter((k) => k !== t) : [...off, t]);
+    s.textContent = t;
+    n.textContent = marks.filter((m) => typeOf(m) === t).length;
+    l.append(c, s, n);
+    li.append(l);
+    u.append(li);
+    if (had === t) c.focus();
+    $('typelist').append(new Option(t));
+  });
+}
+function pickTypes(hidden) {
+  setOff(hidden);
+  map.closePopup();
+  draw();
+}
+$('tall').onclick = () => pickTypes([]);
+$('tnone').onclick = () => pickTypes(allTypes());
+document.addEventListener('pointerdown', (e) => {
+  if (!$('types').contains(e.target)) $('types').open = false;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') $('types').open = false;
+});
 function list() {
   const q = $('q').value.trim().toLowerCase(),
     u = $('list');
   u.textContent = '';
-  $('n').textContent = marks.length ? `(${marks.length})` : '';
-  marks
+  const vis = shown();
+  $('n').textContent = marks.length
+    ? `(${vis.length < marks.length ? vis.length + ' з ' : ''}${marks.length})`
+    : '';
+  vis
     .filter((m) => (m.name + ' ' + m.note).toLowerCase().includes(q))
     .forEach((m) => {
       const li = document.createElement('li'),
@@ -274,7 +343,7 @@ function list() {
 map.on('click', (e) => {
   if (!canEdit || !B.contains(e.latlng)) return;
   const [x, y] = xy(e.latlng),
-    m = { x, y, name: '', note: '', color: last, gift: lastGift, pic: '' };
+    m = { x, y, name: '', note: '', color: last, gift: lastGift, pic: '', type: lastType };
   const f = form(m, true, () => {
     map.closePopup();
     save(m);
