@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me() {
+      return /databases/$(database)/documents/editors/$(request.auth.uid);
+    }
+    function role() {
+      return request.auth != null && exists(me()) ? get(me()).data.role : 'none';
+    }
+    function validMark(d) {
+      return d.keys().hasOnly(['x', 'y', 'name', 'note', 'color', 'gift', 'pic'])
+        && d.keys().hasAll(['x', 'y', 'name', 'note', 'color', 'gift', 'pic'])
+        && d.x is number && d.y is number
+        && d.name is string && d.name.size() <= 60
+        && d.note is string && d.note.size() <= 1000
+        && d.color is string && d.color.size() == 7
+        && d.gift is bool
+        && d.pic is string && d.pic.size() <= 900000;
+    }
+
+    // Мітки: бачать усі, змінюють лише редактори та адмін
+    match /marks/{id} {
+      allow read: if true;
+      allow create, update: if role() in ['editor', 'admin'] && validMark(request.resource.data);
+      allow delete: if role() in ['editor', 'admin'];
+    }
+
+    // Нова людина може лише подати заявку (pending). Роль змінює тільки адмін.
+    // Роль самого адміна через сайт не змінити й не видалити, лише в консолі Firebase.
+    match /editors/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || role() == 'admin');
+      allow list: if role() == 'admin';
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['login', 'role'])
+        && request.resource.data.role == 'pending'
+        && request.auth.token.email == request.resource.data.login + '@editor.invalid';
+      allow update: if role() == 'admin'
+        && resource.data.role != 'admin'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role in ['pending', 'editor'];
+    }
+  }
+}

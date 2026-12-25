@@ -67,8 +67,8 @@ const clean = (a) =>
     .map((m) => ({
       x: m.x,
       y: m.y,
-      name: String(m.name || 'Мітка'),
-      note: String(m.note || ''),
+      name: String(m.name || 'Мітка').slice(0, 60),
+      note: String(m.note || '').slice(0, 1000),
       color: COL[m.color] ? m.color : '#e5484d',
       gift: !!m.gift,
       pic: okPic(m.pic),
@@ -79,41 +79,29 @@ function okPic(p) {
     : '';
 }
 const src = (m) => PHOTOS[m.pic] || m.pic;
-let marks = [];
-try {
-  marks = clean(JSON.parse(localStorage.getItem(KEY)));
-} catch (e) {}
-try {
-  if (!localStorage.getItem(KEY + '-gifts1')) {
-    marks.push(...clean(GIFTS));
-    localStorage.setItem(KEY + '-gifts1', '1');
-  }
-} catch (e) {
-  if (!marks.length) marks = clean(GIFTS);
-}
-try {
-  if (!localStorage.getItem(KEY + '-pics1')) {
-    marks.forEach((m) => {
-      if (m.pic) return;
-      const g = GIFTS.find((g) => g.name === m.name || (g.x === m.x && g.y === m.y));
-      if (g) m.pic = g.pic;
-    });
-    localStorage.setItem(KEY + '-pics1', '1');
-  }
-} catch (e) {}
+// Мітки зі спільної бази. Поки база не налаштована, показуємо початкові.
+let marks = FIREBASE ? [] : clean(GIFTS),
+  canEdit = false,
+  db = null,
+  dirty = false,
+  dragging = false;
 const PO = { autoPanPaddingTopLeft: [8, innerWidth <= 640 ? 82 : 8], autoPanPaddingBottomRight: [8, 8] };
-marks.forEach((m) => {
-  if (m.note === 'Майданчик біля скейтпарку') m.note = 'Біля баскетбольного кільця';
-});
 let last = '#e5484d',
   lastGift = false,
   lay = new Map();
-const save = () => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(marks));
-  } catch (e) {
-    say('Браузер не дає зберегти мітки. Натисни «Зберегти у файл», щоб їх не втратити.');
-  }
+const data = ({ id, ...m }) => m;
+const fail = (e) => {
+  console.error(e);
+  say(
+    e.code === 'permission-denied'
+      ? 'Немає доступу до редагування. Зміни не збережено.'
+      : 'Не вдалося зберегти зміни. Перевір інтернет і спробуй ще раз.',
+  );
+};
+// Після запису база сама надсилає оновлення всім, хто відкрив карту
+const save = (m) => {
+  const c = db.collection('marks');
+  return (m.id ? c.doc(m.id) : c.doc()).set(data(m)).then(() => say(''), fail);
 };
 const icon = (c, g) =>
   L.divIcon({
@@ -131,9 +119,33 @@ function zoom(u, t) {
   d.showModal();
 }
 $('zoom').onclick = () => $('zoom').close();
+function card(m) {
+  const d = document.createElement('div'),
+    add = (tag, cls, text) => {
+      const e = document.createElement(tag);
+      e.className = cls;
+      e.textContent = text;
+      d.append(e);
+      return e;
+    };
+  d.className = 'card';
+  if (m.pic) {
+    const b = add('button', 'ph', ''),
+      i = document.createElement('img');
+    b.setAttribute('aria-label', 'Збільшити фото');
+    i.alt = '';
+    i.src = src(m);
+    b.append(i);
+    b.onclick = () => zoom(src(m), m.name);
+  }
+  add('b', '', m.name);
+  if (m.note) add('div', 'note', m.note);
+  add('div', 'co', `Координати: ${m.x}, ${m.y}`);
+  return d;
+}
 function form(m, isNew, done) {
   const f = document.createElement('form');
-  f.innerHTML = `<button type="button" class="ph" aria-label="Збільшити фото"><img alt=""></button><input name="name" maxlength="60" placeholder="Назва" aria-label="Назва"><textarea name="note" rows="2" placeholder="Нотатка" aria-label="Нотатка"></textarea><div class="cols">${Object.keys(
+  f.innerHTML = `<button type="button" class="ph" aria-label="Збільшити фото"><img alt=""></button><input name="name" maxlength="60" placeholder="Назва" aria-label="Назва"><textarea name="note" rows="2" maxlength="1000" placeholder="Нотатка" aria-label="Нотатка"></textarea><div class="cols">${Object.keys(
     COL,
   )
     .map(
@@ -168,7 +180,9 @@ function form(m, isNew, done) {
       c.width = Math.round(b.width * k);
       c.height = Math.round(b.height * k);
       c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
-      pic = c.toDataURL('image/jpeg', 0.75);
+      let u = '';
+      for (const q of [0.75, 0.5, 0.3]) if ((u = c.toDataURL('image/jpeg', q)).length <= 900000) break;
+      pic = u;
       show();
     } catch (_) {
       say('Не вдалося відкрити це фото. Спробуй PNG або JPG.');
@@ -187,18 +201,27 @@ function form(m, isNew, done) {
   };
   if (!isNew)
     f.querySelector('.del').onclick = () => {
-      marks = marks.filter((k) => k !== m);
+      if (!confirm(`Видалити мітку «${m.name}» для всіх?`)) return;
       map.closePopup();
-      draw();
+      db.collection('marks')
+        .doc(m.id)
+        .delete()
+        .then(() => say(''), fail);
     };
   return f;
 }
+// Не перемальовуємо, поки людина читає чи редагує мітку або тягне її
+function refresh() {
+  dirty = dragging || !!map._popup?.isOpen();
+  if (!dirty) draw();
+}
+map.on('popupclose', () => setTimeout(() => dirty && refresh()));
 function draw() {
   lay.forEach((l) => l.remove());
   lay.clear();
   const perm = $('names').checked;
   marks.forEach((m) => {
-    const k = L.marker(ll(m.x, m.y), { icon: icon(m.color, m.gift), draggable: true, alt: m.name }).addTo(
+    const k = L.marker(ll(m.x, m.y), { icon: icon(m.color, m.gift), draggable: canEdit, alt: m.name }).addTo(
       map,
     );
     const s = document.createElement('span');
@@ -206,20 +229,23 @@ function draw() {
     k.bindTooltip(s, { permanent: perm, direction: 'top' });
     k.bindPopup(
       () =>
-        form(m, false, () => {
-          map.closePopup();
-          draw();
-        }),
+        canEdit
+          ? form(m, false, () => {
+              map.closePopup();
+              save(m);
+            })
+          : card(m),
       PO,
     );
+    k.on('dragstart', () => (dragging = true));
     k.on('dragend', () => {
+      dragging = false;
       [m.x, m.y] = xy(k.getLatLng());
-      save();
+      save(m).then(refresh);
     });
     lay.set(m, k);
   });
   list();
-  save();
 }
 function list() {
   const q = $('q').value.trim().toLowerCase(),
@@ -246,13 +272,12 @@ function list() {
     });
 }
 map.on('click', (e) => {
-  if (!B.contains(e.latlng)) return;
+  if (!canEdit || !B.contains(e.latlng)) return;
   const [x, y] = xy(e.latlng),
-    m = { x, y, name: '', note: '', color: last, gift: lastGift };
+    m = { x, y, name: '', note: '', color: last, gift: lastGift, pic: '' };
   const f = form(m, true, () => {
-    marks.push(m);
     map.closePopup();
-    draw();
+    save(m);
   });
   L.popup(PO).setLatLng(e.latlng).setContent(f).openOn(map);
   f.elements.name.focus({ preventScroll: true });
@@ -266,11 +291,28 @@ $('tog').onclick = () => {
 };
 $('exp').onclick = () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(marks, null, 1)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(marks.map(data), null, 1)], { type: 'application/json' }));
   a.download = 'mitky.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
+// Додає мітки до бази, пропускаючи ті, що вже є
+async function addAll(a) {
+  const key = (m) => JSON.stringify([m.x, m.y, m.name]),
+    have = new Set(marks.map(key)),
+    near = new Set(marks.map((m) => m.x + ',' + m.y));
+  try {
+    await Promise.all(
+      a
+        .filter((m) => !have.has(key(m)) && !(m.gift && near.has(m.x + ',' + m.y)))
+        .map((m) => db.collection('marks').add(m)),
+    );
+    say('');
+    return true;
+  } catch (e) {
+    fail(e);
+  }
+}
 $('imp').onclick = () => $('file').click();
 $('file').onchange = async (e) => {
   const f = e.target.files[0];
@@ -279,13 +321,7 @@ $('file').onchange = async (e) => {
   try {
     const j = JSON.parse(await f.text());
     if (!Array.isArray(j)) throw 0;
-    const have = new Set(marks.map((m) => JSON.stringify(m)));
-    const near = new Set(marks.map((m) => m.x + ',' + m.y));
-    marks.push(
-      ...clean(j).filter((m) => !have.has(JSON.stringify(m)) && !(m.gift && near.has(m.x + ',' + m.y))),
-    );
-    say('');
-    draw();
+    await addAll(clean(j));
   } catch (_) {
     say('Це не файл міток. Вибери файл mitky.json, збережений з цієї карти.');
   }
