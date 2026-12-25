@@ -87,19 +87,20 @@ let marks = FIREBASE ? [] : clean(GIFTS),
   dirty = false,
   dragging = false;
 const PO = { autoPanPaddingTopLeft: [8, innerWidth <= 640 ? 82 : 8], autoPanPaddingBottomRight: [8, 8] };
-// Тип мітки задає редактор. Без типу: подарунки окремо, решта в «Інше»
-const typeOf = (m) => m.type || (m.gift ? 'Подарунки' : 'Інше');
+// Тип мітки задає редактор. Без типу: маєток упізнаємо за назвою, подарунки окремо, решта в «Інше»
+const HOME = 'Маєток';
+const typeOf = (m) => m.type || (/^маєток/i.test(m.name) ? HOME : m.gift ? 'Подарунки' : 'Інше');
 const allTypes = () => [...new Set(marks.map(typeOf))].sort((a, b) => a.localeCompare(b, 'uk', { numeric: true }));
-// Памʼятаємо сховані типи, тож нові типи видно одразу
-let off = new Set();
+// При вході на сайт увімкнено лише маєток. Вибір живе, поки відкрита вкладка: оновлення сторінки його не скидає
+let on = new Set([HOME]);
 try {
-  off = new Set(JSON.parse(localStorage.getItem(KEY + '-off')) || []);
+  on = new Set(JSON.parse(sessionStorage.getItem(KEY + '-on')) || [HOME]);
 } catch (e) {}
-const shown = () => marks.filter((m) => !off.has(typeOf(m)));
-function setOff(types) {
-  off = new Set(types);
+const shown = () => marks.filter((m) => on.has(typeOf(m)));
+function setOn(types) {
+  on = new Set(types);
   try {
-    localStorage.setItem(KEY + '-off', JSON.stringify([...off]));
+    sessionStorage.setItem(KEY + '-on', JSON.stringify([...on]));
   } catch (e) {}
 }
 let last = '#e5484d',
@@ -120,6 +121,16 @@ const save = (m) => {
   const c = db.collection('marks');
   return (m.id ? c.doc(m.id) : c.doc()).set(data(m)).then(() => say(''), fail);
 };
+// Маєток: більший значок із будинком і золотим сяйвом
+const homeIcon = (c) =>
+  L.divIcon({
+    className: 'pin home',
+    iconSize: [46, 58],
+    iconAnchor: [23, 57],
+    popupAnchor: [0, -54],
+    tooltipAnchor: [0, -56],
+    html: `<svg width="46" height="58" viewBox="0 0 46 58"><path d="M23 56C23 56 43 35 43 22A20 20 0 0 0 3 22C3 35 23 56 23 56Z" fill="${c}" stroke="#ffc94d" stroke-width="3"/><circle cx="23" cy="22" r="15.5" fill="#1b2326" stroke="#ffc94d"/><g fill="#ffc94d"><path d="M23 9.500 36 17.500H10Z"/><path d="M12 19h22v2H12zM13 22h3v7h-3zM18 22h2.500v7H18zM25.500 22H28v7h-2.500zM30 22h3v7h-3zM11 30h24v2.500H11z"/></g><circle cx="23" cy="14.700" r="1.500" fill="#1b2326"/><path d="M21.500 29v-4a1.500 1.500 0 0 1 3 0v4z" fill="#fff"/></svg>`,
+  });
 const icon = (c, g) =>
   L.divIcon({
     className: 'pin',
@@ -221,7 +232,7 @@ function form(m, isNew, done) {
     if (lastType) m.type = lastType;
     else delete m.type;
     // Щойно збережена мітка не має зникнути через фільтр
-    if (off.has(typeOf(m))) setOff([...off].filter((k) => k !== typeOf(m)));
+    setOn([...on, typeOf(m)]);
     done();
   };
   if (!isNew)
@@ -246,9 +257,13 @@ function draw() {
   lay.clear();
   const perm = $('names').checked;
   shown().forEach((m) => {
-    const k = L.marker(ll(m.x, m.y), { icon: icon(m.color, m.gift), draggable: canEdit, alt: m.name }).addTo(
-      map,
-    );
+    const home = typeOf(m) === HOME;
+    const k = L.marker(ll(m.x, m.y), {
+      icon: home ? homeIcon(m.color) : icon(m.color, m.gift),
+      zIndexOffset: home ? 1000 : 0,
+      draggable: canEdit,
+      alt: m.name,
+    }).addTo(map);
     const s = document.createElement('span');
     s.textContent = m.name + (m.note && !perm ? ': ' + m.note : '');
     k.bindTooltip(s, { permanent: perm, direction: 'top' });
@@ -275,10 +290,10 @@ function draw() {
 }
 function types() {
   const all = allTypes(),
-    on = all.filter((t) => !off.has(t)).length,
+    num = all.filter((t) => on.has(t)).length,
     u = $('types').querySelector('ul'),
     had = u.contains(document.activeElement) && document.activeElement.value;
-  $('types').querySelector('summary').textContent = on < all.length ? `Типи: ${on} з ${all.length}` : 'Типи';
+  $('types').querySelector('summary').textContent = num < all.length ? `Типи: ${num} з ${all.length}` : 'Типи';
   u.textContent = '';
   $('typelist').textContent = '';
   all.forEach((t) => {
@@ -289,8 +304,8 @@ function types() {
       n = document.createElement('small');
     c.type = 'checkbox';
     c.value = t;
-    c.checked = !off.has(t);
-    c.onchange = () => pickTypes(c.checked ? [...off].filter((k) => k !== t) : [...off, t]);
+    c.checked = on.has(t);
+    c.onchange = () => pickTypes(c.checked ? [...on, t] : [...on].filter((k) => k !== t));
     s.textContent = t;
     n.textContent = marks.filter((m) => typeOf(m) === t).length;
     l.append(c, s, n);
@@ -300,13 +315,13 @@ function types() {
     $('typelist').append(new Option(t));
   });
 }
-function pickTypes(hidden) {
-  setOff(hidden);
+function pickTypes(types) {
+  setOn(types);
   map.closePopup();
   draw();
 }
-$('tall').onclick = () => pickTypes([]);
-$('tnone').onclick = () => pickTypes(allTypes());
+$('tall').onclick = () => pickTypes(allTypes());
+$('tnone').onclick = () => pickTypes([]);
 document.addEventListener('pointerdown', (e) => {
   if (!$('types').contains(e.target)) $('types').open = false;
 });
@@ -339,6 +354,18 @@ function list() {
       li.append(b);
       u.append(li);
     });
+  if (vis.length < marks.length) {
+    const li = document.createElement('li'),
+      b = document.createElement('button');
+    b.className = 'more';
+    b.textContent = `Сховано міток: ${marks.length - vis.length}. Вибрати типи`;
+    b.onclick = () => {
+      if (innerWidth <= 640) document.body.classList.add('hid');
+      $('types').open = true;
+    };
+    li.append(b);
+    u.append(li);
+  }
 }
 map.on('click', (e) => {
   if (!canEdit || !B.contains(e.latlng)) return;

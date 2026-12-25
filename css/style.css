@@ -417,3 +417,10 @@ body:not(.edit) .ed {
     left: -84px;
   }
 }
+.home svg {
+  filter: drop-shadow(0 2px 3px #000c) drop-shadow(0 0 7px #ffc94d);
+}
+#list .more {
+  color: #ffc94d;
+  font-size: 14px;
+}
