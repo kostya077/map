@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Noltrisem</title>
+    <link rel="icon" type="image/png" href="img/favicon.png" />
+    <link rel="stylesheet" href="css/leaflet.css" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <aside id="side">
+      <header id="brand">
+        <img id="logo" src="img/logo.png" alt="Лого Noltrisem" width="64" height="64" />
+        <h1>Noltrisem</h1>
+      </header>
+      <h2>Мої мітки <span id="n"></span></h2>
+      <p class="hint">Клацни по карті, щоб поставити мітку. Щоб пересунути, перетягни її.</p>
+      <input id="q" type="search" placeholder="Пошук" aria-label="Пошук міток" />
+      <ul id="list"></ul>
+      <label class="hint"><input id="names" type="checkbox" /> Показувати назви на карті</label>
+      <div class="row"><button id="exp">Зберегти у файл</button><button id="imp">Відкрити файл</button></div>
+      <input id="file" type="file" accept=".json" hidden />
+    </aside>
+    <div id="wrap">
+      <div id="map"></div>
+      <button id="tog">Список</button>
+      <div id="xy">X, Y</div>
+      <div id="sign">Noltrisem</div>
+      <div id="err" role="alert"></div>
+    </div>
+    <dialog id="zoom" aria-label="Фото"><img alt="" /></dialog>
+    <script src="js/leaflet.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
