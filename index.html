@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
+    <canvas id="space" aria-hidden="true"></canvas>
     <aside id="side">
       <header id="brand">
         <img id="logo" src="img/logo.png" alt="Лого Noltrisem" width="64" height="64" />
@@ -20,6 +21,7 @@
       <input id="q" type="search" placeholder="Пошук" aria-label="Пошук міток" />
       <ul id="list"></ul>
       <label class="hint"><input id="names" type="checkbox" /> Показувати назви на карті</label>
+      <a id="bot" href="https://t.me/Noltrisem_bot" target="_blank" rel="noopener">🔔 Сповіщення про івенти</a>
       <button id="move" hidden>Перенести мітки в базу</button>
       <div class="row ed"><button id="exp">Зберегти у файл</button><button id="imp">Відкрити файл</button></div>
       <input id="file" type="file" accept=".json" hidden />
@@ -61,8 +63,10 @@
       <ul></ul>
       <button class="x">Закрити</button>
     </dialog>
+    <script src="js/space.js"></script>
     <script src="js/leaflet.js"></script>
     <script src="js/data.js"></script>
+    <script src="js/places.js"></script>
     <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-compat.js"></script>

@@ -1,8 +1,7 @@
 const KEY = 'quant-map-marks',
   Z = 7,
   W = 16128,
-  H = 24320,
-  HOST = 'https://quantfun.com.ua/static/';
+  H = 24320;
 const COL = {
   '#e5484d': 'Червоний',
   '#f58f2a': 'Помаранчевий',
@@ -31,13 +30,14 @@ const opt = {
   bounds: B,
   tileSize: hd ? 128 : 256,
   zoomOffset: hd ? 1 : 0,
-  maxNativeZoom: hd ? 6 : 7,
+  // Плитки карти є до рівня 6, ближче браузер їх збільшує
+  maxNativeZoom: hd ? 5 : 6,
   minZoom: 1,
   maxZoom: 7,
   noWrap: true,
 };
-const game = L.tileLayer(HOST + 'mapg/{z}/{x}/{y}.jpg', opt).addTo(map),
-  sat = L.tileLayer(HOST + 'map/{z}/{x}/{y}.jpg', opt);
+const game = L.tileLayer('img/map/road/{z}/{x}/{y}.webp', opt).addTo(map),
+  sat = L.tileLayer('img/map/satellite/{z}/{x}/{y}.webp', opt);
 L.control.layers({ Гра: game, Супутник: sat }, null, { collapsed: false }).addTo(map);
 map.fitBounds(B);
 map.setMaxBounds(B.pad(0.6));
@@ -86,17 +86,26 @@ let marks = FIREBASE ? [] : clean(GIFTS),
   db = null,
   dirty = false,
   dragging = false;
-const PO = { autoPanPaddingTopLeft: [8, innerWidth <= 640 ? 82 : 8], autoPanPaddingBottomRight: [8, 8] };
+const PO = {
+  autoPanPaddingTopLeft: [8, innerWidth <= 640 ? 82 : 8],
+  autoPanPaddingBottomRight: [8, 8],
+  // Висока форма на низькому екрані прокручується, а не ховається за край
+  get maxHeight() {
+    return Math.max(180, innerHeight - (innerWidth <= 640 ? 130 : 60));
+  },
+};
 // Тип мітки задає редактор. Без типу: маєток упізнаємо за назвою, подарунки окремо, решта в «Інше»
 const HOME = 'Маєток';
 const typeOf = (m) => m.type || (/^маєток/i.test(m.name) ? HOME : m.gift ? 'Подарунки' : 'Інше');
-const allTypes = () => [...new Set(marks.map(typeOf))].sort((a, b) => a.localeCompare(b, 'uk', { numeric: true }));
+// Мітки з бази разом із готовими локаціями з places.js
+const all = () => [...marks, ...PLACES];
+const allTypes = () => [...new Set(all().map(typeOf))].sort((a, b) => a.localeCompare(b, 'uk', { numeric: true }));
 // При вході на сайт увімкнено лише маєток. Вибір живе, поки відкрита вкладка: оновлення сторінки його не скидає
 let on = new Set([HOME]);
 try {
   on = new Set(JSON.parse(sessionStorage.getItem(KEY + '-on')) || [HOME]);
 } catch (e) {}
-const shown = () => marks.filter((m) => on.has(typeOf(m)));
+const shown = () => all().filter((m) => on.has(typeOf(m)));
 function setOn(types) {
   on = new Set(types);
   try {
@@ -131,6 +140,15 @@ const homeIcon = (c) =>
     tooltipAnchor: [0, -56],
     html: `<svg width="46" height="58" viewBox="0 0 46 58"><path d="M23 56C23 56 43 35 43 22A20 20 0 0 0 3 22C3 35 23 56 23 56Z" fill="${c}" stroke="#ffc94d" stroke-width="3"/><circle cx="23" cy="22" r="15.5" fill="#1b2326" stroke="#ffc94d"/><g fill="#ffc94d"><path d="M23 9.500 36 17.500H10Z"/><path d="M12 19h22v2H12zM13 22h3v7h-3zM18 22h2.500v7H18zM25.500 22H28v7h-2.500zM30 22h3v7h-3zM11 30h24v2.500H11z"/></g><circle cx="23" cy="14.700" r="1.500" fill="#1b2326"/><path d="M21.500 29v-4a1.500 1.500 0 0 1 3 0v4z" fill="#fff"/></svg>`,
   });
+const placeIcons = {};
+const placeIcon = (u) =>
+  (placeIcons[u] ||= L.icon({
+    className: 'place',
+    iconUrl: u,
+    iconSize: [32, 32],
+    popupAnchor: [0, -14],
+    tooltipAnchor: [0, -16],
+  }));
 const icon = (c, g) =>
   L.divIcon({
     className: 'pin',
@@ -259,9 +277,9 @@ function draw() {
   shown().forEach((m) => {
     const home = typeOf(m) === HOME;
     const k = L.marker(ll(m.x, m.y), {
-      icon: home ? homeIcon(m.color) : icon(m.color, m.gift),
-      zIndexOffset: home ? 1000 : 0,
-      draggable: canEdit,
+      icon: m.fixed ? placeIcon(m.icon) : home ? homeIcon(m.color) : icon(m.color, m.gift),
+      zIndexOffset: home ? 1000 : m.fixed ? 0 : 500,
+      draggable: canEdit && !m.fixed,
       alt: m.name,
     }).addTo(map);
     const s = document.createElement('span');
@@ -269,7 +287,7 @@ function draw() {
     k.bindTooltip(s, { permanent: perm, direction: 'top' });
     k.bindPopup(
       () =>
-        canEdit
+        canEdit && !m.fixed
           ? form(m, false, () => {
               map.closePopup();
               save(m);
@@ -289,31 +307,62 @@ function draw() {
   types();
 }
 function types() {
-  const all = allTypes(),
-    num = all.filter((t) => on.has(t)).length,
+  const names = allTypes(),
+    num = names.filter((t) => on.has(t)).length,
     u = $('types').querySelector('ul'),
-    had = u.contains(document.activeElement) && document.activeElement.value;
-  $('types').querySelector('summary').textContent = num < all.length ? `Типи: ${num} з ${all.length}` : 'Типи';
+    had = u.contains(document.activeElement) && document.activeElement.value,
+    top = u.scrollTop,
+    count = {},
+    groups = new Map();
+  all().forEach((m) => (count[typeOf(m)] = (count[typeOf(m)] || 0) + 1));
+  // Спершу типи наших міток, далі розділи готових локацій
+  const ready = new Map(PLACE_TYPES.map(([s, t, i]) => [t, { s, i }]));
+  [...names.filter((t) => !ready.has(t)), ...ready.keys()].forEach((t) => {
+    const s = ready.get(t)?.s || 'Наші мітки';
+    groups.set(s, [...(groups.get(s) || []), t]);
+  });
+  $('types').querySelector('summary').textContent = num < names.length ? `Типи: ${num} з ${names.length}` : 'Типи';
   u.textContent = '';
   $('typelist').textContent = '';
-  all.forEach((t) => {
+  const row = (value, text, checked, change) => {
     const li = document.createElement('li'),
       l = document.createElement('label'),
       c = document.createElement('input'),
       s = document.createElement('span'),
       n = document.createElement('small');
     c.type = 'checkbox';
-    c.value = t;
-    c.checked = on.has(t);
-    c.onchange = () => pickTypes(c.checked ? [...on, t] : [...on].filter((k) => k !== t));
-    s.textContent = t;
-    n.textContent = marks.filter((m) => typeOf(m) === t).length;
+    c.value = value;
+    c.checked = checked;
+    c.onchange = () => change(c.checked);
+    s.textContent = text;
     l.append(c, s, n);
     li.append(l);
     u.append(li);
-    if (had === t) c.focus();
-    $('typelist').append(new Option(t));
+    if (had === value) c.focus({ preventScroll: true });
+    return { li, c, s, n };
+  };
+  groups.forEach((list, name) => {
+    const some = list.filter((t) => on.has(t)).length,
+      head = row('розділ:' + name, name, some === list.length, (yes) =>
+        pickTypes(yes ? [...on, ...list] : [...on].filter((k) => !list.includes(k))),
+      );
+    head.li.className = 'sec';
+    head.c.indeterminate = some > 0 && some < list.length;
+    list.forEach((t) => {
+      const r = row(t, t, on.has(t), (yes) => pickTypes(yes ? [...on, t] : [...on].filter((k) => k !== t)));
+      r.n.textContent = count[t];
+      if (ready.has(t)) r.s.before(img(ready.get(t).i));
+      $('typelist').append(new Option(t));
+    });
   });
+  u.scrollTop = top;
+}
+function img(u) {
+  const i = document.createElement('img');
+  i.className = 'ic';
+  i.alt = '';
+  i.src = u;
+  return i;
 }
 function pickTypes(types) {
   setOn(types);
@@ -332,10 +381,9 @@ function list() {
   const q = $('q').value.trim().toLowerCase(),
     u = $('list');
   u.textContent = '';
-  const vis = shown();
-  $('n').textContent = marks.length
-    ? `(${vis.length < marks.length ? vis.length + ' з ' : ''}${marks.length})`
-    : '';
+  const vis = shown(),
+    total = all().length;
+  $('n').textContent = `(${vis.length < total ? vis.length + ' з ' : ''}${total})`;
   vis
     .filter((m) => (m.name + ' ' + m.note).toLowerCase().includes(q))
     .forEach((m) => {
@@ -346,19 +394,21 @@ function list() {
       d.className = 'dot';
       d.style.background = m.color;
       t.textContent = m.name;
-      b.append(d, t);
+      b.append(m.fixed ? img(m.icon) : d, t);
       b.onclick = () => {
+        // На телефоні список закриває карту, тому ховаємо його
+        if (innerWidth <= 640) document.body.classList.add('hid');
         map.setView(ll(m.x, m.y), Math.max(map.getZoom(), 5), { animate: false });
         lay.get(m).openPopup();
       };
       li.append(b);
       u.append(li);
     });
-  if (vis.length < marks.length) {
+  if (vis.length < total) {
     const li = document.createElement('li'),
       b = document.createElement('button');
     b.className = 'more';
-    b.textContent = `Сховано міток: ${marks.length - vis.length}. Вибрати типи`;
+    b.textContent = `Сховано міток: ${total - vis.length}. Вибрати типи`;
     b.onclick = () => {
       if (innerWidth <= 640) document.body.classList.add('hid');
       $('types').open = true;

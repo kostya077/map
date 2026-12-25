@@ -1,3 +1,11 @@
+:root {
+  --panel: #0c0920c7;
+  --card: #110d2af2;
+  --btn: #2a2350d9;
+  --btn-hover: #3d3273;
+  --line: #a78bfa4d;
+  --grad: linear-gradient(100deg, #7c3aed, #db2777 55%, #0284c7);
+}
 * {
   box-sizing: border-box;
 }
@@ -12,18 +20,30 @@ body {
     15px/1.4 system-ui,
     'Segoe UI',
     sans-serif;
-  color: #e9eef0;
-  background: #1b2326;
+  color: #efecff;
+  background:
+    radial-gradient(circle at 20% 25%, #8b5cf68c, transparent 55%),
+    radial-gradient(circle at 80% 30%, #ec48997a, transparent 55%),
+    radial-gradient(circle at 50% 85%, #38bdf873, transparent 60%),
+    #05050d;
+}
+#space {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 #side {
+  position: relative;
   width: 300px;
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  background: #1b2326;
-  border-right: 1px solid #354349;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
   overflow-y: auto;
 }
 .hid #side {
@@ -37,7 +57,7 @@ body {
 #map {
   position: absolute;
   inset: 0;
-  background: #384950;
+  background: none;
 }
 #brand {
   display: flex;
@@ -65,7 +85,7 @@ h2 {
   z-index: 1000;
   right: 0;
   bottom: 0;
-  background: #1b2326d9;
+  background: var(--panel);
   padding: 3px 10px;
   border-radius: 6px 0 0 0;
   font-size: 14px;
@@ -74,7 +94,7 @@ h2 {
 }
 .hint {
   margin: 0;
-  color: #a9b8be;
+  color: #b3abd6;
   font-size: 14px;
 }
 button,
@@ -83,8 +103,8 @@ select,
 textarea {
   font: inherit;
   color: inherit;
-  background: #2a363b;
-  border: 1px solid #46565d;
+  background: var(--btn);
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 7px 10px;
   width: 100%;
@@ -93,20 +113,21 @@ button {
   cursor: pointer;
 }
 button:hover {
-  background: #35444a;
+  background: var(--btn-hover);
 }
 :focus-visible {
-  outline: 2px solid #ffc94d;
+  outline: 2px solid #d8b4fe;
   outline-offset: 1px;
 }
 .pri {
-  background: #ffc94d;
-  color: #1b2326;
-  border-color: #ffc94d;
+  background: var(--grad);
+  color: #fff;
+  border-color: transparent;
   font-weight: 600;
 }
 .pri:hover {
-  background: #ffd774;
+  background: var(--grad);
+  filter: brightness(1.15);
 }
 .row {
   display: flex;
@@ -130,7 +151,7 @@ button:hover {
   padding: 7px 6px;
 }
 #list button:hover {
-  background: #2a363b;
+  background: var(--btn);
 }
 #list span:last-child {
   overflow: hidden;
@@ -157,7 +178,7 @@ button:hover {
   z-index: 1000;
   bottom: 8px;
   left: 10px;
-  background: #1b2326d9;
+  background: var(--panel);
   padding: 3px 9px;
   border-radius: 5px;
   font-size: 13px;
@@ -171,14 +192,14 @@ button:hover {
   left: 54px;
   right: 12px;
   max-width: 420px;
-  background: #7d2b24;
+  background: #8f1d4f;
   padding: 9px 12px;
   border-radius: 6px;
 }
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: #1b2326;
-  color: #e9eef0;
+  background: var(--card);
+  color: #efecff;
 }
 .leaflet-popup-content {
   margin: 14px;
@@ -186,7 +207,7 @@ button:hover {
 }
 .leaflet-container a.leaflet-popup-close-button {
   color: #fff;
-  background: #1b2326;
+  background: var(--card);
   border-radius: 50%;
   top: 4px;
   right: 4px;
@@ -247,25 +268,25 @@ button:hover {
   width: 25px;
   height: 25px;
   border-radius: 50%;
-  border: 2px solid #1b2326;
+  border: 2px solid #14102e;
 }
 .cols input:checked + span {
   box-shadow: 0 0 0 2px #fff;
 }
 .cols input:focus-visible + span {
-  outline: 2px solid #ffc94d;
+  outline: 2px solid #d8b4fe;
   outline-offset: 3px;
 }
 .co {
   font-size: 13px;
-  color: #a9b8be;
+  color: #b3abd6;
 }
 .pin svg {
   display: block;
   filter: drop-shadow(0 1px 2px #000b);
 }
 .leaflet-tooltip {
-  background: #1b2326;
+  background: var(--card);
   color: #fff;
   border: 0;
   font-size: 13px;
@@ -315,8 +336,8 @@ body:not(.edit) .ed {
 .dlg {
   width: min(380px, 92vw);
   color: inherit;
-  background: #1b2326;
-  border: 1px solid #46565d;
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 18px;
 }
@@ -356,23 +377,23 @@ body:not(.edit) .ed {
 }
 #types summary {
   width: max-content;
-  background: #2a363b;
-  border: 1px solid #46565d;
+  background: var(--btn);
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 7px 10px;
   cursor: pointer;
   box-shadow: 0 1px 4px #0008;
 }
 #types summary:hover {
-  background: #35444a;
+  background: var(--btn-hover);
 }
 #types > div {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   width: 270px;
-  background: #1b2326;
-  border: 1px solid #46565d;
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 10px;
   box-shadow: 0 4px 16px #000a;
@@ -381,7 +402,7 @@ body:not(.edit) .ed {
   list-style: none;
   margin: 0 0 10px;
   padding: 0;
-  max-height: min(50vh, 340px);
+  max-height: min(60vh, 520px);
   overflow: auto;
 }
 #types label {
@@ -393,20 +414,20 @@ body:not(.edit) .ed {
   cursor: pointer;
 }
 #types label:hover {
-  background: #2a363b;
+  background: var(--btn);
 }
 #types input {
   width: 17px;
   height: 17px;
   flex: none;
-  accent-color: #ffc94d;
+  accent-color: #d8b4fe;
 }
 #types span {
   flex: 1;
   overflow-wrap: anywhere;
 }
 #types small {
-  color: #a9b8be;
+  color: #b3abd6;
 }
 #types .row button {
   padding: 7px 4px;
@@ -421,6 +442,140 @@ body:not(.edit) .ed {
   filter: drop-shadow(0 2px 3px #000c) drop-shadow(0 0 7px #ffc94d);
 }
 #list .more {
-  color: #ffc94d;
+  color: #d8b4fe;
   font-size: 14px;
+}
+/* Готові локації */
+.place,
+.ic {
+  object-fit: contain;
+}
+.place {
+  filter: drop-shadow(0 1px 2px #000b);
+}
+.ic {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+#types .sec {
+  font-weight: 600;
+  color: #d8b4fe;
+}
+#types .sec:not(:first-child) {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+#bot {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  color: #fff;
+  background: var(--grad);
+  box-shadow: 0 0 18px #db277766;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-weight: 600;
+}
+#bot:hover {
+  filter: brightness(1.15);
+}
+/* Телефон */
+body {
+  height: 100dvh;
+}
+@media (max-width: 640px) {
+  body:not(.hid) #tog {
+    top: 10px;
+    font-size: 0;
+  }
+  body:not(.hid) #tog::after {
+    content: '✕';
+    font-size: 18px;
+  }
+}
+@media (pointer: coarse) {
+  /* Менший шрифт змушує iPhone наближати сторінку під час вводу */
+  input,
+  textarea {
+    font-size: 16px;
+  }
+  .leaflet-control-zoom a {
+    width: 38px !important;
+    height: 38px !important;
+    line-height: 38px !important;
+  }
+  #tog {
+    left: 60px;
+  }
+  #types {
+    left: 144px;
+  }
+  /* Координати курсора на сенсорному екрані не потрібні */
+  #xy {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (max-width: 640px) {
+  #types > div {
+    left: -90px;
+  }
+}
+@media (max-width: 380px) {
+  .hid #tog,
+  #types summary {
+    font-size: 13px;
+    padding: 8px;
+  }
+  #types {
+    left: 124px;
+  }
+}
+h1 {
+  background: linear-gradient(90deg, #c4b5fd, #f9a8d4, #7dd3fc);
+  background-clip: text;
+  color: transparent;
+}
+#tog,
+#types summary,
+#side button,
+#side input,
+#bot {
+  border-radius: 10px;
+}
+.leaflet-popup-content-wrapper,
+.dlg,
+#types > div {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 8px 30px #000a, 0 0 24px #8b5cf640;
+}
+.leaflet-bar,
+.leaflet-touch .leaflet-bar,
+.leaflet-control-layers,
+.leaflet-touch .leaflet-control-layers {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.leaflet-control-layers,
+.leaflet-bar a,
+.leaflet-bar a:hover,
+.leaflet-bar a.leaflet-disabled {
+  color: #efecff;
+  background: var(--card);
+  border-color: var(--line);
+}
+.leaflet-bar a.leaflet-disabled {
+  color: #7a719f;
+}
+input {
+  accent-color: #c084fc;
+}
+@media (max-width: 640px) {
+  #side {
+    position: absolute;
+    background: var(--card);
+  }
 }

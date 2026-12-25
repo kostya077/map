@@ -1,0 +1,11 @@
+name = "noltrisem-events"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+
+[triggers]
+crons = [ "* * * * *" ]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "noltrisem-events"
+database_id = "46d39719-790f-4062-9bc7-bcefbd529d4e"
