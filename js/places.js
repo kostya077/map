@@ -31,6 +31,16 @@ const PLACE_TYPES = [
   ["Міні-ігри, квести та контракти", "НЛО в океані", "img/icons/t28.svg"],
   ["Міні-ігри, квести та контракти", "НЛО у штаті", "img/icons/t29.svg"],
 ];
+// Держструктури мають власні значки за назвою. Номер у кінці назви не враховуємо
+const PLACE_ICONS = {
+  Лікарня: 'img/icons/hospital.svg',
+  Поліція: 'img/icons/police.svg',
+  Мерія: 'img/icons/cityhall.svg',
+  Репортери: 'img/icons/news.svg',
+  Церква: 'img/icons/church.svg',
+  Арена: 'img/icons/arena.svg',
+  'Національна гвардія': 'img/icons/army.svg',
+};
 // Локація: [номер типу, x, y, назва, фото з img/places, нотатка]
 const PLACES = [
   [0, 7448, 18484, "Магазин №1"],
@@ -1389,7 +1399,7 @@ const PLACES = [
   name,
   note,
   type: PLACE_TYPES[t][1],
-  icon: PLACE_TYPES[t][2],
+  icon: PLACE_ICONS[name.replace(/ №\d+$/, '')] || PLACE_TYPES[t][2],
   pic: pic ? `img/places/${pic}.jpg` : '',
   fixed: true,
 }));
