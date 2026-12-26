@@ -493,6 +493,20 @@ async function addAll(a) {
     fail(e);
   }
 }
+// Прибирає старі подарунки й ставить нові одним записом: або все вдалося, або нічого не змінилося
+async function replaceGifts(a) {
+  const c = db.collection('marks'),
+    b = db.batch();
+  marks.filter((m) => m.gift).forEach((m) => b.delete(c.doc(m.id)));
+  a.forEach((m) => b.set(c.doc(), m));
+  try {
+    await b.commit();
+    say('');
+    return true;
+  } catch (e) {
+    fail(e);
+  }
+}
 $('imp').onclick = () => $('file').click();
 $('file').onchange = async (e) => {
   const f = e.target.files[0];
@@ -501,7 +515,18 @@ $('file').onchange = async (e) => {
   try {
     const j = JSON.parse(await f.text());
     if (!Array.isArray(j)) throw 0;
-    await addAll(clean(j));
+    const a = clean(j),
+      gifts = a.filter((m) => m.gift),
+      old = marks.filter((m) => m.gift).length;
+    if (
+      gifts.length &&
+      old &&
+      confirm(
+        `Замінити подарунки на карті?\n\nOK: прибрати старі (${old}) і поставити нові (${gifts.length}).\nСкасувати: лише додати нові, старі залишаться.`,
+      )
+    ) {
+      if (await replaceGifts(gifts)) await addAll(a.filter((m) => !m.gift));
+    } else await addAll(a);
   } catch (_) {
     say('Це не файл міток. Вибери файл mitky.json, збережений з цієї карти.');
   }
