@@ -1,9 +1,11 @@
-Плитки карти зроблено з https://github.com/CreepPork/GTAV-Maps (кольори й нарізку змінено).
+Карту «Гра» зроблено з https://github.com/CreepPork/GTAV-Maps (кольори й нарізку змінено, будинки взято з варіанта atlas).
+Супутник зроблено з https://github.com/rolux/gtadb.org (змінено нарізку, край моря й написи).
 Grand Theft Auto V і зображення карти належать Rockstar Games.
 
 MIT License
 
-Copyright (c) 2019 Ralfs Garkaklis
+Copyright (c) 2019 Ralfs Garkaklis (GTAV-Maps)
+Copyright (C) 2025-2026 GTADB.ORG (gtadb.org)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
