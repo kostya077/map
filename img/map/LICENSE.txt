@@ -1,5 +1,5 @@
-Карту «Гра» зроблено з https://github.com/CreepPork/GTAV-Maps (кольори й нарізку змінено, будинки взято з варіанта atlas).
-Супутник зроблено з https://github.com/rolux/gtadb.org (змінено нарізку, край моря й написи).
+Карту «Гра» і супутник зроблено з https://github.com/rolux/gtadb.org (змінено кольори, нарізку, край моря й написи).
+Розташування написів і край моря на супутнику взято з https://github.com/CreepPork/GTAV-Maps.
 Grand Theft Auto V і зображення карти належать Rockstar Games.
 
 MIT License

@@ -30,14 +30,14 @@ const opt = {
   bounds: B,
   tileSize: hd ? 128 : 256,
   zoomOffset: hd ? 1 : 0,
-  // Плитки карти «Гра» є до рівня 6, супутника до 7, ближче браузер їх збільшує
-  maxNativeZoom: hd ? 5 : 6,
+  // Плитки є до рівня 7. На екранах з високою щільністю беремо на рівень чіткіші
+  maxNativeZoom: hd ? 6 : 7,
   minZoom: 1,
   maxZoom: 7,
   noWrap: true,
 };
 const game = L.tileLayer('img/map/road/{z}/{x}/{y}.webp', opt).addTo(map),
-  sat = L.tileLayer('img/map/satellite/{z}/{x}/{y}.webp', { ...opt, maxNativeZoom: opt.maxNativeZoom + 1 });
+  sat = L.tileLayer('img/map/satellite/{z}/{x}/{y}.webp', opt);
 L.control.layers({ Гра: game, Супутник: sat }, null, { collapsed: false }).addTo(map);
 map.fitBounds(B);
 map.setMaxBounds(B.pad(0.6));
